@@ -518,6 +518,23 @@ def paste_logo(base, logo, x, y):
     base.paste(BLACK, (round(x), round(y)), mask)
 
 
+def fit_member(cv, review: dict, max_w: float):
+    """Member name that fits beside the logo: shrink a little, then drop a parenthetical
+    like "(aka ...)", then fall back to the Letterboxd username, then trim with an ellipsis."""
+    display = review.get("member") or review.get("username") or ""
+    short = re.sub(r"\s*[\(\[].*?[\)\]]", "", display).strip()
+    candidates = [display, short, review.get("username") or ""]
+    sizes = (27, 24, 22)
+    for cand in dict.fromkeys(c for c in candidates if c):
+        for size in sizes:
+            if cv.length(cand.upper(), F_UI_BOLD, size, 0.12) <= max_w:
+                return cand.upper(), size
+    text, size = (short or display).upper(), sizes[-1]
+    while len(text) > 1 and cv.length(text + "…", F_UI_BOLD, size, 0.12) > max_w:
+        text = text[:-1].rstrip()
+    return text + "…", size
+
+
 def render(review: dict | None, cfg: dict, poster_img=None) -> Image.Image:
     W, H = cfg.get("width", 1600), cfg.get("height", 1200)
     base = Image.new("RGB", (W, H), WHITE)
@@ -567,7 +584,8 @@ def render(review: dict | None, cfg: dict, poster_img=None) -> Image.Image:
     # Header: member, title, year + rating + like
     y = m + 26
     head_w = tw - logo_room
-    cv.text(x0, y, review["member"].upper(), F_UI_BOLD, 27, RED, tracking=0.12)
+    name, nsize = fit_member(cv, review, head_w)
+    cv.text(x0, y, name, F_UI_BOLD, nsize, RED, tracking=0.12)
     y += 30
 
     # Title: up to 2 lines. Only the first line sits beside the logo, so only it is narrowed.
